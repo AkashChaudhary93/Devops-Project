@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Live Puppet drift remediation and Nagios operations console.">
+  <meta name="theme-color" content="#090d16">
+  <title>Live Operations - Puppet &amp; Nagios</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: rgba(18, 24, 38, 0.85);
+      --surface-2: rgba(255, 255, 255, 0.03);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.12);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.12);
+      --crit: #f87171;
+      --crit-soft: rgba(248, 113, 113, 0.12);
+      --radius: 14px;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { color-scheme: dark; }
+    body {
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      color: var(--text);
+      background:
+        radial-gradient(900px 480px at 8% -10%, rgba(56, 189, 248, 0.10), transparent 60%),
+        radial-gradient(800px 420px at 95% 0%, rgba(129, 140, 248, 0.09), transparent 62%),
+        var(--bg);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.022) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.022) 1px, transparent 1px);
+      background-size: 46px 46px;
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.65), transparent 65%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap { position: relative; z-index: 1; max-width: 1180px; margin: 0 auto; padding: 26px 22px 40px; }
+
+    /* ---------- Header ---------- */
+    .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; margin-bottom: 22px; }
+    .eyebrow { display: inline-flex; align-items: center; gap: 8px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+    .eyebrow::before { content: ""; width: 20px; height: 1px; background: linear-gradient(90deg, var(--accent), transparent); }
+    h1 { font-size: clamp(24px, 3vw, 32px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+    .sub { font-size: 12.5px; color: var(--muted); margin-top: 6px; max-width: 70ch; }
+    .top-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .chip { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); font-size: 11px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .chip--ok { color: var(--ok); border-color: rgba(52,211,153,0.3); background: var(--ok-soft); }
+    .chip--crit { color: var(--crit); border-color: rgba(248,113,113,0.32); background: var(--crit-soft); }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); flex: none; }
+    .dot--crit { background: var(--crit); }
+    .pulse { box-shadow: 0 0 0 0 rgba(52,211,153,0.55); animation: pulse 2.4s ease-out infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(52,211,153,0.45);} 70% { box-shadow: 0 0 0 7px rgba(52,211,153,0);} 100% { box-shadow: 0 0 0 0 rgba(52,211,153,0);} }
+
+    /* ---------- Drift banner ---------- */
+    .banner { display: none; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: 12px; border: 1px solid rgba(248,113,113,0.35); background: linear-gradient(90deg, rgba(248,113,113,0.13), rgba(248,113,113,0.04)); margin-bottom: 18px; }
+    .banner.show { display: flex; }
+    .banner svg { width: 20px; height: 20px; color: var(--crit); flex: none; margin-top: 1px; }
+    .banner strong { font-size: 13px; }
+    .banner p { font-size: 11.5px; color: #fca5a5; margin-top: 2px; }
+    .banner code { font-family: var(--font-mono); font-size: 10.5px; }
+
+    /* ---------- Stat grid ---------- */
+    .stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 11px; margin-bottom: 20px; }
+    .stat { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); padding: 13px 15px; position: relative; overflow: hidden; }
+    .stat::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 2px; background: transparent; }
+    .stat.ok::after { background: linear-gradient(90deg, var(--ok), transparent); }
+    .stat.crit::after { background: linear-gradient(90deg, var(--crit), transparent); }
+    .stat.warn::after { background: linear-gradient(90deg, var(--warn), transparent); }
+    .stat-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.11em; text-transform: uppercase; color: var(--dim); }
+    .stat-value { display: flex; align-items: center; gap: 7px; margin-top: 5px; font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
+    .stat-value .dot { width: 7px; height: 7px; }
+    .stat-meta { font-size: 10.5px; color: var(--dim); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .stat.ok .stat-value { color: var(--ok); }
+    .stat.crit .stat-value { color: var(--crit); }
+    .stat.warn .stat-value { color: var(--warn); }
+
+    /* ---------- Layout ---------- */
+    .grid { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 16px; align-items: start; }
+    .col { display: grid; gap: 16px; min-width: 0; }
+
+    .panel { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .panel-head h2 { font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #cbd5e1; }
+    .panel-head span { font-size: 10.5px; color: var(--dim); }
+    .panel-body { padding: 16px; }
+
+    /* ---------- Controls ---------- */
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 42px; padding: 10px 14px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: #cbd5e1; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; transition: background 170ms ease, border-color 170ms ease, color 170ms ease, transform 170ms ease; }
+    .btn svg { width: 15px; height: 15px; flex: none; }
+    .btn:hover { background: rgba(255,255,255,0.07); border-color: var(--border-strong); color: var(--text); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn--primary { background: rgba(56,189,248,0.14); border-color: rgba(56,189,248,0.34); color: #dff3ff; }
+    .btn--primary:hover { background: rgba(56,189,248,0.24); }
+    .btn--suite { background: linear-gradient(135deg, rgba(129,140,248,0.18), rgba(56,189,248,0.14)); border-color: rgba(129,140,248,0.38); color: #e0e7ff; }
+    .btn--suite:hover { background: linear-gradient(135deg, rgba(129,140,248,0.28), rgba(56,189,248,0.22)); }
+    .btn--danger { color: #fca5a5; border-color: rgba(248,113,113,0.28); background: rgba(248,113,113,0.06); }
+    .btn--danger:hover { background: rgba(248,113,113,0.14); color: #fecaca; }
+    .btn--small { min-height: 32px; padding: 6px 10px; font-size: 11px; width: auto; }
+    .btn-row { display: grid; gap: 8px; }
+    .btn-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .group-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--dim); margin: 16px 0 8px; }
+    .group-label:first-child { margin-top: 0; }
+    .hint { font-size: 10.5px; color: var(--dim); margin-top: 8px; line-height: 1.45; }
+    .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.25); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; flex: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .btn.busy .icon { display: none; }
+    .btn .spinner { display: none; }
+    .btn.busy .spinner { display: block; }
+
+    /* ---------- Tests ---------- */
+    .test-list { display: grid; gap: 1px; background: var(--border); }
+    .test { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 11px 16px; background: #0d1322; }
+    .test-icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--border); color: var(--dim); font-size: 10px; font-weight: 700; }
+    .test.pass .test-icon { color: #052e1c; background: var(--ok); border-color: var(--ok); }
+    .test.fail .test-icon { color: #3b0d0d; background: var(--crit); border-color: var(--crit); }
+    .test.running .test-icon { border-color: var(--accent); color: var(--accent); }
+    .test-title { font-size: 11.5px; font-weight: 600; color: #e2e8f0; }
+    .test-detail { font-size: 10px; color: var(--dim); margin-top: 1px; overflow-wrap: anywhere; }
+    .test-time { font-size: 10px; color: var(--dim); font-family: var(--font-mono); white-space: nowrap; }
+    .test.pass .test-time { color: var(--ok); }
+    .test.fail .test-time { color: var(--crit); }
+
+    .progress { height: 4px; background: rgba(255,255,255,0.06); border-radius: 4px; overflow: hidden; margin-top: 12px; }
+    .progress-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--ok)); transition: width 300ms ease; }
+
+    .suite-summary { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; font-size: 11px; color: var(--muted); }
+    .suite-summary strong { color: #fff; }
+
+    /* ---------- Table ---------- */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 430px; font-size: 11.5px; }
+    thead th { text-align: left; padding: 9px 14px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); background: rgba(255,255,255,0.025); border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tbody td { padding: 9px 14px; border-bottom: 1px solid rgba(255,255,255,0.05); color: #cbd5e1; vertical-align: top; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(255,255,255,0.018); }
+    .svc { font-weight: 600; color: #e2e8f0; white-space: nowrap; }
+    .host { font-family: var(--font-mono); font-size: 10px; color: var(--dim); }
+    .out { font-family: var(--font-mono); font-size: 9.5px; color: var(--dim); max-width: 320px; }
+    .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.03em; white-space: nowrap; }
+    .badge::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
+    .badge.ok { color: var(--ok); background: var(--ok-soft); border: 1px solid rgba(52,211,153,0.26); }
+    .badge.warning { color: var(--warn); background: var(--warn-soft); border: 1px solid rgba(251,191,36,0.26); }
+    .badge.critical { color: var(--crit); background: var(--crit-soft); border: 1px solid rgba(248,113,113,0.26); }
+    .badge.unknown { color: var(--muted); background: rgba(148,163,184,0.1); border: 1px solid var(--border); }
+
+    /* ---------- Console & events ---------- */
+    .console { background: #030712; border-radius: 10px; border: 1px solid rgba(255,255,255,0.07); padding: 12px 14px; font-family: var(--font-mono); font-size: 10.5px; color: #7dd3fc; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+    .console:empty::before { content: "Run an action to see command output…"; color: var(--dim); }
+    .console .err { color: #fca5a5; }
+
+    .events { display: grid; gap: 0; }
+    .event { display: grid; grid-template-columns: 46px 16px minmax(0,1fr); gap: 9px; padding: 8px 16px; align-items: start; border-bottom: 1px solid rgba(255,255,255,0.045); }
+    .event:last-child { border-bottom: none; }
+    .event-time { font-family: var(--font-mono); font-size: 9.5px; color: var(--dim); padding-top: 1px; }
+    .event-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 5px; background: var(--accent); }
+    .event-dot.sabotage { background: var(--crit); }
+    .event-dot.puppet { background: var(--indigo, #818cf8); }
+    .event-dot.suite { background: var(--ok); }
+    .event-dot.nagios { background: var(--warn); }
+    .event-msg { font-size: 11px; color: #cbd5e1; }
+
+    /* ---------- Toast ---------- */
+    .toast { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: flex; align-items: center; gap: 9px; padding: 11px 16px; border-radius: 10px; border: 1px solid var(--border-strong); background: #101827; color: #e2e8f0; font-size: 12px; box-shadow: 0 18px 40px rgba(0,0,0,0.45); opacity: 0; transform: translateY(12px); transition: opacity 200ms ease, transform 200ms ease; pointer-events: none; max-width: 360px; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.ok { border-color: rgba(52,211,153,0.4); }
+    .toast.err { border-color: rgba(248,113,113,0.45); }
+    .toast svg { width: 15px; height: 15px; flex: none; }
+
+    .last-updated { font-size: 10px; color: var(--dim); font-family: var(--font-mono); }
+
+    .skeleton { color: var(--dim); font-size: 11px; padding: 14px 16px; }
+
+    .catalog-counts { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; min-height: 0; }
+    .catalog-counts:empty { display: none; }
+    .catalog-counts .chip { font-size: 10px; padding: 3px 8px; }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 1040px) {
+      .grid { grid-template-columns: 1fr; }
+      .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    }
+    @media (max-width: 700px) {
+      .wrap { padding: 18px 14px 32px; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stats .stat:last-child { grid-column: 1 / -1; }
+      .top-right { width: 100%; }
+      .btn-pair { grid-template-columns: 1fr; }
+      .out { max-width: 180px; }
+    }
+    @media (max-width: 420px) {
+      .stats { grid-template-columns: 1fr; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <div>
+        <p class="eyebrow">INT333 &middot; Live demonstration</p>
+        <h1>Operations Console</h1>
+        <p class="sub">Real Puppet catalog runs, closed-loop drift remediation and Nagios Core service checks &mdash; run each scenario live from this page.</p>
+      </div>
+      <div class="top-right">
+        <span class="chip chip--ok" id="apiChip"><span class="dot pulse"></span><span id="apiText">API connected</span></span>
+        <span class="last-updated" id="updated">waiting for first poll…</span>
+      </div>
+    </header>
+
+    <div class="banner" id="driftBanner" role="alert">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></svg>
+      <div>
+        <strong>Configuration drift detected</strong>
+        <p id="driftText">A managed service is failing. Run the Puppet catalog to remediate.</p>
+      </div>
+    </div>
+
+    <section class="stats" aria-label="Live status">
+      <div class="stat" id="stat-agent1">
+        <p class="stat-label">Agent 1 &middot; HTTP</p>
+        <p class="stat-value"><span class="dot"></span><span class="v">—</span></p>
+        <p class="stat-meta">agent1.devops.local</p>
+      </div>
+      <div class="stat" id="stat-agent2">
+        <p class="stat-label">Agent 2 &middot; HTTP</p>
+        <p class="stat-value"><span class="dot"></span><span class="v">—</span></p>
+        <p class="stat-meta">agent2.devops.local</p>
+      </div>
+      <div class="stat" id="stat-nrpe">
+        <p class="stat-label">NRPE :5666</p>
+        <p class="stat-value"><span class="dot"></span><span class="v">—</span></p>
+        <p class="stat-meta">remote plugin executor</p>
+      </div>
+      <div class="stat" id="stat-puppet">
+        <p class="stat-label">Puppet catalog</p>
+        <p class="stat-value"><span class="v">—</span></p>
+        <p class="stat-meta">site.pp &middot; 3 modules</p>
+      </div>
+      <div class="stat" id="stat-master">
+        <p class="stat-label">Puppet master</p>
+        <p class="stat-value"><span class="dot"></span><span class="v">—</span></p>
+        <p class="stat-meta">TLS :8140</p>
+      </div>
+      <div class="stat" id="stat-nagios">
+        <p class="stat-label">Nagios checks</p>
+        <p class="stat-value"><span class="dot"></span><span class="v">—</span></p>
+        <p class="stat-meta">all services</p>
+      </div>
+    </section>
+
+    <div class="grid">
+      <div class="col">
+        <section class="panel" aria-labelledby="controls-title">
+          <div class="panel-head">
+            <h2 id="controls-title">Demo controls</h2>
+            <span>runs live commands</span>
+          </div>
+          <div class="panel-body">
+            <p class="group-label">Closed-loop demo</p>
+            <div class="btn-row">
+              <button class="btn btn--suite" id="btnSuite" type="button">
+                <span class="spinner"></span>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                Run TC-01 → TC-05 suite
+              </button>
+              <button class="btn btn--primary" id="btnApply" type="button">
+                <span class="spinner"></span>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                Run Puppet apply (remediate)
+              </button>
+              <button class="btn" id="btnChecks" type="button">
+                <span class="spinner"></span>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8-4-16-3 8H2"/></svg>
+                Force Nagios checks now
+              </button>
+            </div>
+
+            <p class="group-label">Master-agent run &middot; TLS :8140</p>
+            <div class="btn-pair">
+              <button class="btn" id="btnAgent1" type="button">
+                <span class="spinner"></span>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6"/><path d="M12 19h8"/></svg>
+                puppet agent &middot; agent1
+              </button>
+              <button class="btn" id="btnAgent2" type="button">
+                <span class="spinner"></span>
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6"/><path d="M12 19h8"/></svg>
+                puppet agent &middot; agent2
+              </button>
+            </div>
+            <p class="hint">Fetches the signed catalog from the Puppet Server at <code>:8140</code> over TLS and applies it on the node — the real master-agent path.</p>
+
+            <p class="group-label">Inject drift (sabotage)</p>
+            <div class="btn-pair">
+              <button class="btn btn--danger" data-sabotage="stop_nginx" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+                Stop nginx
+              </button>
+              <button class="btn btn--danger" data-sabotage="tamper_page" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                Tamper page
+              </button>
+              <button class="btn btn--danger" data-sabotage="stop_nrpe" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/><path d="M12 2v8"/></svg>
+                Stop NRPE
+              </button>
+              <button class="btn btn--danger" data-sabotage="stop_ssh" type="button">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Stop sshd
+              </button>
+            </div>
+            <p class="hint">Sabotage stops a managed daemon or edits a Puppet-managed file. Nagios flags it, then <em>Run Puppet apply</em> restores the declared state.</p>
+
+            <p class="group-label">Recovery</p>
+            <button class="btn" id="btnReset" type="button">
+              <span class="spinner"></span>
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+              Reset environment
+            </button>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="console-title">
+          <div class="panel-head">
+            <h2 id="console-title">Command output</h2>
+            <span id="consoleStatus">idle</span>
+          </div>
+          <div class="panel-body">
+            <div class="console" id="console" aria-live="polite"></div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="catalog-title">
+          <div class="panel-head">
+            <h2 id="catalog-title">Puppet catalog</h2>
+            <span id="catalogMeta">compiling…</span>
+          </div>
+          <div class="panel-body">
+            <div class="btn-pair" style="margin-bottom:12px">
+              <button class="btn btn--small" id="catAgent1" type="button">agent1.devops.local</button>
+              <button class="btn btn--small" id="catAgent2" type="button">agent2.devops.local</button>
+            </div>
+            <div class="catalog-counts" id="catalogCounts"></div>
+            <div class="console" id="catalogList" style="max-height:250px"></div>
+            <p class="hint">Compiled live with <code>puppet catalog compile</code> — this is the exact resource graph Puppet would enforce on the node.</p>
+          </div>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="panel" aria-labelledby="suite-title">
+          <div class="panel-head">
+            <h2 id="suite-title">Chaos test suite &middot; TC-01 → TC-05</h2>
+            <span id="suiteStatus">not run</span>
+          </div>
+          <div class="test-list" id="testList">
+            <div class="test"><span class="test-icon">1</span><span><span class="test-title">TC-01 &middot; Catalog apply on managed node</span><span class="test-detail">puppet apply declares nginx, sshd and NRPE</span></span><span class="test-time">—</span></div>
+            <div class="test"><span class="test-icon">2</span><span><span class="test-title">TC-02 &middot; Managed web page served</span><span class="test-detail">check_http returns 200 with Puppet marker</span></span><span class="test-time">—</span></div>
+            <div class="test"><span class="test-icon">3</span><span><span class="test-title">TC-03 &middot; Outage detected as CRITICAL</span><span class="test-detail">nginx stopped, Nagios flags HTTP CRITICAL</span></span><span class="test-time">—</span></div>
+            <div class="test"><span class="test-icon">4</span><span><span class="test-title">TC-04 &middot; Puppet restores drifted service</span><span class="test-detail">catalog run restarts nginx</span></span><span class="test-time">—</span></div>
+            <div class="test"><span class="test-icon">5</span><span><span class="test-title">TC-05 &middot; Nagios returns to OK</span><span class="test-detail">HTTP check recovers to green</span></span><span class="test-time">—</span></div>
+          </div>
+          <div class="panel-body" style="padding-top:12px">
+            <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+            <div class="suite-summary">
+              <span id="suiteSummary">Ready to run the five fault-injection tests.</span>
+              <strong id="suiteScore">—</strong>
+            </div>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="compliance-title">
+          <div class="panel-head">
+            <h2 id="compliance-title">Compliance &middot; dry run</h2>
+            <span id="complianceMeta">not checked</span>
+          </div>
+          <div class="test-list" id="complianceList">
+            <div class="test" data-compliance="agent1.devops.local">
+              <span class="test-icon">?</span>
+              <span><span class="test-title">agent1.devops.local</span><span class="test-detail">puppet apply --noop not executed yet</span></span>
+              <span class="test-time">—</span>
+            </div>
+            <div class="test" data-compliance="agent2.devops.local">
+              <span class="test-icon">?</span>
+              <span><span class="test-title">agent2.devops.local</span><span class="test-detail">puppet apply --noop not executed yet</span></span>
+              <span class="test-time">—</span>
+            </div>
+          </div>
+          <div class="panel-body" style="padding-top:12px">
+            <button class="btn btn--small" id="btnCompliance" type="button">Run compliance check</button>
+            <p class="hint">Dry run: compiles the catalog and reports drift without changing anything.</p>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="svc-title">
+          <div class="panel-head">
+            <h2 id="svc-title">Nagios service checks</h2>
+            <span id="svcCount">—</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <caption style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">Live Nagios service states</caption>
+              <thead><tr><th scope="col">Host</th><th scope="col">Service</th><th scope="col">State</th><th scope="col">Plugin output</th></tr></thead>
+              <tbody id="svcBody"><tr><td colspan="4" class="skeleton">Loading Nagios status…</td></tr></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="events-title">
+          <div class="panel-head">
+            <h2 id="events-title">Event log</h2>
+            <span>latest first</span>
+          </div>
+          <div class="events" id="events"><p class="skeleton">No events yet.</p></div>
+        </section>
+
+        <section class="panel" aria-labelledby="alerts-title">
+          <div class="panel-head">
+            <h2 id="alerts-title">Alert routing &middot; webhook</h2>
+            <span id="alertMeta">no notifications yet</span>
+          </div>
+          <div class="panel-body">
+            <div class="console" id="alertList" style="max-height:170px"></div>
+            <p class="hint">Nagios state changes POST to <code>/api/alerts/ingest</code> and are persisted. In production, swap <code>notify-webhook</code> for an email or Slack command.</p>
+          </div>
+        </section>
+
+        <section class="panel" aria-labelledby="history-title">
+          <div class="panel-head">
+            <h2 id="history-title">History &amp; reporting</h2>
+            <span id="historyMeta">loading…</span>
+          </div>
+          <div class="panel-body">
+            <div class="stats" id="historyStats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px">
+              <div class="stat" id="histSuites"><p class="stat-label">Suite runs</p><p class="stat-value"><span class="v">0</span></p><p class="stat-meta">persisted</p></div>
+              <div class="stat" id="histDrift"><p class="stat-label">Drift events</p><p class="stat-value"><span class="v">0</span></p><p class="stat-meta">persisted</p></div>
+              <div class="stat" id="histFix"><p class="stat-label">Remediations</p><p class="stat-value"><span class="v">0</span></p><p class="stat-meta">persisted</p></div>
+              <div class="stat" id="histAlerts"><p class="stat-label">Alerts</p><p class="stat-value"><span class="v">0</span></p><p class="stat-meta">persisted</p></div>
+            </div>
+            <div class="console" id="historyList" style="max-height:190px"></div>
+            <p class="hint">Lightweight long-term reporting: one status snapshot every minute plus every demo action. Stored in the <code>ops-data</code> volume so it survives container restarts.</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+    <span id="toastText"></span>
+  </div>
+
+  <script>
+    (function () {
+      const $ = (id) => document.getElementById(id);
+      const state = { busy: false, timer: null, lastStatus: null };
+
+      function setText(id, text) { const el = $(id); if (el) el.textContent = text; }
+
+      function setStat(id, ok, value, meta, isWarn) {
+        const box = $(id);
+        box.classList.remove('ok', 'crit', 'warn');
+        box.classList.add(ok ? 'ok' : (isWarn ? 'warn' : 'crit'));
+        box.querySelector('.v').textContent = value;
+        if (meta) box.querySelector('.stat-meta').textContent = meta;
+        const dot = box.querySelector('.dot');
+        if (dot) dot.style.background = ok ? 'var(--ok)' : (isWarn ? 'var(--warn)' : 'var(--crit)');
+      }
+
+      function toast(message, kind) {
+        const el = $('toast');
+        $('toastText').textContent = message;
+        el.className = 'toast show ' + (kind || '');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => { el.className = 'toast ' + (kind || ''); }, 4200);
+      }
+
+      function log(text) {
+        const el = $('console');
+        el.textContent = text || '';
+        el.scrollTop = el.scrollHeight;
+        setText('consoleStatus', text ? 'updated ' + new Date().toLocaleTimeString() : 'idle');
+      }
+
+      function busy(on) {
+        state.busy = on;
+        document.querySelectorAll('.btn').forEach(b => { b.disabled = on; });
+      }
+
+      async function api(path, options) {
+        const opts = Object.assign({
+          cache: 'no-store',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+        }, options || {});
+        const timeoutMs = opts.timeoutMs;
+        delete opts.timeoutMs;
+        let timer = null;
+        if (timeoutMs && !opts.signal) {
+          const ctl = new AbortController();
+          opts.signal = ctl.signal;
+          timer = setTimeout(() => ctl.abort(), timeoutMs);
+        }
+        try {
+          const res = await fetch(path, opts);
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || ('HTTP ' + res.status));
+          return data;
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      }
+
+      async function refresh() {
+        try {
+          const data = await api('/api/status', { timeoutMs: 15000 });
+          state.lastStatus = data;
+          const a1 = data.agents.agent1, a2 = data.agents.agent2;
+          const nrpeOk = a1.nrpe && a1.nrpe.exit === 0;
+
+          setStat('stat-agent1', a1.http.ok, a1.http.ok ? '200 OK' : 'DOWN',
+                  a1.http.ok ? a1.http.ms + ' ms · nginx' : 'connection failed');
+          setStat('stat-agent2', a2.http.ok, a2.http.ok ? '200 OK' : 'DOWN',
+                  a2.http.ok ? a2.http.ms + ' ms · app node' : 'connection failed');
+          setStat('stat-nrpe', nrpeOk, nrpeOk ? 'OK' : (a1.nrpe ? a1.nrpe.state : 'DOWN'),
+                  'load probe · port 5666');
+
+          const age = data.puppet.last.age_seconds;
+          const res = data.puppet.last.resources || {};
+          setStat('stat-puppet', age !== null && age < 3600, age === null ? 'never' : (age < 60 ? age + ' s ago' : Math.round(age / 60) + ' min ago'),
+                  (res.total || 0) + ' resources · ' + (res.changed || 0) + ' changed');
+
+          const master = data.master || {};
+          setStat('stat-master', !!master.ok, master.ok ? 'TLS :8140' : 'offline',
+                  master.ok ? 'catalog compiler' : 'master not running');
+
+          const crit = data.nagios.critical;
+          setStat('stat-nagios', crit === 0, crit === 0 ? 'All OK' : crit + ' CRITICAL',
+                  data.nagios.ok + ' OK · ' + crit + ' critical');
+
+          $('apiChip').className = 'chip chip--ok';
+          $('apiText').textContent = 'API connected';
+
+          const banner = $('driftBanner');
+          if (data.drift) {
+            banner.classList.add('show');
+            $('driftText').innerHTML = 'Failed checks: <code>' +
+              ((data.nagios.critical_names || []).join(', ') || 'agent1 HTTP') +
+              '</code>. Run <strong>Puppet apply</strong> to restore declared state.';
+          } else {
+            banner.classList.remove('show');
+          }
+
+          renderServices(data.nagios.services);
+          setText('updated', 'updated ' + new Date().toLocaleTimeString());
+        } catch (err) {
+          console.warn('status refresh failed:', err && err.stack ? err.stack : err);
+          $('apiChip').className = 'chip chip--crit';
+          $('apiText').textContent = 'API offline';
+          setText('updated', 'retrying…');
+        }
+      }
+
+      function renderServices(services) {
+        const body = $('svcBody');
+        if (!services || !services.length) {
+          body.innerHTML = '<tr><td colspan="4" class="skeleton">No Nagios status yet.</td></tr>';
+          return;
+        }
+        const order = { CRITICAL: 0, WARNING: 1, UNKNOWN: 2, OK: 3 };
+        services.sort((a, b) => (order[a.state_name] - order[b.state_name]) || a.host.localeCompare(b.host));
+        $('svcCount').textContent = services.length + ' services';
+        body.innerHTML = services.map(s => `
+          <tr>
+            <td class="host">${s.host}</td>
+            <td class="svc">${s.service}</td>
+            <td><span class="badge ${s.state_name.toLowerCase()}">${s.state_name}</span></td>
+            <td class="out">${(s.output || '').replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}</td>
+          </tr>`).join('');
+      }
+
+      async function loadEvents() {
+        try {
+          const data = await api('/api/events');
+          const box = $('events');
+          if (!data.events.length) { box.innerHTML = '<p class="skeleton">No events yet.</p>'; return; }
+          box.innerHTML = data.events.map(e => `
+            <div class="event">
+              <span class="event-time">${e.time}</span>
+              <span class="event-dot ${e.kind}"></span>
+              <span class="event-msg">${e.message.replace(/[<>&]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}</span>
+            </div>`).join('');
+        } catch (err) { /* keep old events */ }
+      }
+
+      async function loadAlerts() {
+        try {
+          const data = await api('/api/alerts');
+          const rows = data.alerts || [];
+          setText('alertMeta', rows.length ? rows.length + ' notifications' : 'no notifications yet');
+          $('alertList').textContent = rows.length
+            ? rows.map(a => `${(a.timestamp || '').slice(11, 19)}  ${a.type || 'NOTIFY'}  ${a.host}/${a.service} → ${a.state}\n      ${a.output || ''}`).join('\n\n')
+            : 'No Nagios notifications yet. Stop nginx to trigger a CRITICAL alert.';
+        } catch (err) { setText('alertMeta', 'API error'); }
+      }
+
+      async function loadHistory() {
+        try {
+          const data = await api('/api/history');
+          const c = data.counts || {};
+          setText('historyMeta', data.total + ' persisted records');
+          $('histSuites').querySelector('.v').textContent = c.suite || 0;
+          $('histDrift').querySelector('.v').textContent = c.drift || 0;
+          $('histFix').querySelector('.v').textContent = (c.remediation || 0) + (c.reset || 0);
+          $('histAlerts').querySelector('.v').textContent = c.alert || 0;
+          $('historyList').textContent = (data.entries || []).length
+            ? data.entries.map(e => {
+                const t = (e.timestamp || '').slice(11, 19);
+                const detail = e.kind === 'snapshot'
+                  ? `snapshot · ${e.ok}/${e.services} checks OK · drift=${e.drift} · master=${e.master}`
+                  : e.kind === 'suite' ? `suite · ${e.passed}/${e.total} passed`
+                  : e.kind === 'drift' ? `drift · ${e.action} on ${e.node}`
+                  : e.kind === 'remediation' ? `remediation · puppet apply exit ${e.exit}`
+                  : e.kind === 'alert' ? `alert · ${e.host}/${e.service} → ${e.state}`
+                  : JSON.stringify(e).slice(0, 120);
+                return `${t}  ${detail}`;
+              }).join('\n')
+            : 'No persisted history yet — run a suite or inject drift.';
+        } catch (err) { setText('historyMeta', 'API error'); }
+      }
+
+      function setTestRows(results) {
+        const rows = document.querySelectorAll('#testList .test');
+        rows.forEach((row, i) => {
+          const r = results[i];
+          row.classList.remove('pass', 'fail', 'running');
+          if (!r) return;
+          row.classList.add(r.pass ? 'pass' : 'fail');
+          row.querySelector('.test-icon').textContent = r.pass ? '✓' : '✕';
+          row.querySelector('.test-detail').textContent = r.detail;
+          row.querySelector('.test-time').textContent = r.ms + ' ms';
+        });
+        const passed = results.filter(r => r.pass).length;
+        $('suiteScore').textContent = passed + '/5';
+        $('suiteSummary').textContent = passed === 5 ? 'Closed loop verified: detect → remediate → recover.' : 'Review the failing step before the demo.';
+        $('suiteStatus').textContent = passed === 5 ? 'all passed' : (5 - passed) + ' failed';
+        $('progressBar').style.width = (passed / 5 * 100) + '%';
+      }
+
+      function resetTests() {
+        document.querySelectorAll('#testList .test').forEach((row, i) => {
+          row.classList.remove('pass', 'fail', 'running');
+          row.querySelector('.test-icon').textContent = String(i + 1);
+          row.querySelector('.test-time').textContent = '—';
+        });
+        $('suiteScore').textContent = '—';
+        $('suiteStatus').textContent = 'running…';
+        $('suiteSummary').textContent = 'Executing fault injection and recovery steps…';
+        $('progressBar').style.width = '0%';
+      }
+
+      async function runSuite() {
+        busy(true);
+        resetTests();
+        log('Running TC-01 → TC-05. This performs a real puppet apply, stops nginx, verifies Nagios CRITICAL, then remediates…');
+        try {
+          const data = await api('/api/tests/run', { method: 'POST', body: '{}' });
+          setTestRows(data.results);
+          const passed = data.passed;
+          log(data.results.map(r => `${r.pass ? 'PASS' : 'FAIL'}  ${r.id}  ${r.title}\n      ${r.detail}  (${r.ms} ms)`).join('\n\n'));
+          toast(passed + '/5 test cases passed', passed === 5 ? 'ok' : 'err');
+          $('progressBar').style.width = (passed / 5 * 100) + '%';
+        } catch (err) {
+          log('Suite error: ' + err.message);
+          toast('Suite failed: ' + err.message, 'err');
+        } finally {
+          busy(false);
+          await refresh();
+          await loadEvents();
+          await loadAlerts();
+          await loadHistory();
+        }
+      }
+
+      async function post(path, body, label) {
+        busy(true);
+        log(label + '…');
+        try {
+          const data = await api(path, { method: 'POST', body: JSON.stringify(body || {}) });
+          if (data.output) log(data.output);
+          else if (data.ok !== undefined) log(label + (data.ok ? ' ✓' : ' ✕'));
+          else log(label + ' ✓');
+          toast(label + (data.ok === false ? ' failed' : ' completed'), data.ok === false ? 'err' : 'ok');
+          return data;
+        } catch (err) {
+          log(label + ' failed: ' + err.message);
+          toast(label + ' failed: ' + err.message, 'err');
+        } finally {
+          busy(false);
+          await refresh();
+          await loadEvents();
+          await loadAlerts();
+          await loadHistory();
+        }
+      }
+
+      async function loadCatalog(node) {
+        setText('catalogMeta', 'compiling ' + node + '…');
+        $('catalogCounts').innerHTML = '';
+        $('catalogList').textContent = '';
+        try {
+          const data = await api('/api/catalog?node=' + encodeURIComponent(node));
+          if (!data.ok) {
+            setText('catalogMeta', 'compile failed');
+            $('catalogList').textContent = data.error || 'Unknown error';
+            return;
+          }
+          setText('catalogMeta', data.node + ' · ' + data.total_resources + ' resources');
+          $('catalogCounts').innerHTML = Object.entries(data.counts)
+            .map(([type, count]) => '<span class="chip">' + type + ' ' + count + '</span>')
+            .join('');
+          $('catalogList').textContent = data.managed
+            .map(r => (r.type + '            ').slice(0, 11) + r.title)
+            .join('\n');
+        } catch (err) {
+          setText('catalogMeta', 'API error');
+          $('catalogList').textContent = err.message;
+        }
+      }
+
+      async function runCompliance(silent) {
+        if (!silent) { busy(true); log('Dry run: puppet apply --noop on agent1 and agent2…'); }
+        setText('complianceMeta', 'running noop…');
+        try {
+          const data = await api('/api/compliance');
+          const rows = document.querySelectorAll('#complianceList .test');
+          data.nodes.forEach((n, i) => {
+            const row = rows[i];
+            if (!row) return;
+            row.classList.remove('pass', 'fail', 'running');
+            row.classList.add(n.compliant ? 'pass' : 'fail');
+            row.querySelector('.test-icon').textContent = n.compliant ? '✓' : '✕';
+            row.querySelector('.test-detail').textContent = n.compliant
+              ? 'no changes — node matches the catalog'
+              : n.change_count + ' resource(s) out of sync';
+            row.querySelector('.test-time').textContent = n.compliant ? 'in sync' : 'drift';
+          });
+          const bad = data.nodes.filter(n => !n.compliant);
+          setText('complianceMeta', bad.length ? bad.length + ' node(s) drifted' : 'all nodes compliant');
+          if (!silent) {
+            log(data.nodes.map(n => {
+              const head = (n.compliant ? 'COMPLIANT  ' : 'DRIFT      ') + n.node;
+              const body = n.changes.length ? n.changes.map(c => '  ' + c).join('\n') : '  no changes would be applied';
+              return head + '\n' + body;
+            }).join('\n\n'));
+            toast(bad.length ? 'Drift detected on ' + bad.length + ' node(s)' : 'Both nodes compliant',
+                  bad.length ? 'err' : 'ok');
+          }
+        } catch (err) {
+          setText('complianceMeta', 'API error');
+          if (!silent) {
+            log('Compliance check failed: ' + err.message);
+            toast('Compliance check failed', 'err');
+          }
+        } finally {
+          if (!silent) busy(false);
+        }
+      }
+
+      $('catAgent1').addEventListener('click', () => loadCatalog('agent1.devops.local'));
+      $('catAgent2').addEventListener('click', () => loadCatalog('agent2.devops.local'));
+      $('btnCompliance').addEventListener('click', () => runCompliance());
+
+      $('btnSuite').addEventListener('click', runSuite);
+      $('btnApply').addEventListener('click', () => post('/api/puppet/apply', {}, 'Puppet catalog apply'));
+      $('btnChecks').addEventListener('click', () => post('/api/checks', {}, 'Forcing Nagios checks'));
+      $('btnAgent1').addEventListener('click', () => post('/api/puppet/agent', { node: 'agent1.devops.local' }, 'Puppet agent -t · agent1 (TLS :8140)'));
+      $('btnAgent2').addEventListener('click', () => post('/api/puppet/agent', { node: 'agent2.devops.local' }, 'Puppet agent -t · agent2 (TLS :8140)'));
+      $('btnReset').addEventListener('click', () => post('/api/reset', {}, 'Resetting environment'));
+      document.querySelectorAll('[data-sabotage]').forEach(btn => {
+        btn.addEventListener('click', () => post('/api/sabotage', { action: btn.dataset.sabotage }, 'Injecting drift: ' + btn.textContent.trim()));
+      });
+
+      refresh();
+      loadEvents();
+      loadAlerts();
+      loadHistory();
+      loadCatalog('agent1.devops.local');
+      setTimeout(() => { if (!state.busy) runCompliance(true); }, 2200);
+      state.timer = setInterval(() => {
+        if (!state.busy) { refresh(); loadEvents(); loadAlerts(); loadHistory(); }
+      }, 4000);
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,124 @@
+services:
+  project-portal:
+    image: nginx:alpine
+    container_name: akash_portal
+    ports:
+      - "8080:80"
+    volumes:
+      - ..:/usr/share/nginx/html:ro
+      - ./portal.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - ops-console
+    networks:
+      - devops
+    restart: unless-stopped
+
+  ops-console:
+    build: ./ops
+    image: akash/ops-console:latest
+    container_name: akash_ops
+    expose:
+      - "8085"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ops-data:/data
+    networks:
+      - devops
+    restart: unless-stopped
+
+  puppet-master:
+    image: puppet/puppetserver:latest
+    container_name: akash_puppet_master
+    hostname: puppet
+    ports:
+      - "8140:8140"
+    environment:
+      - PUPPETSERVER_JAVA_ARGS=-Xms256m -Xmx768m
+      # Restrict certificate autosigning to the two declared agent nodes.
+      - AUTOSIGN=/usr/local/bin/autosign
+    volumes:
+      - ../puppet:/etc/puppetlabs/code:ro
+      - ./puppet-master/autosign.conf:/etc/puppetlabs/puppet/autosign.conf:ro
+      - ./puppet-master/autosign.sh:/usr/local/bin/autosign:ro
+      - puppet-ssl:/etc/puppetlabs/puppet/ssl
+      - puppet-ca:/etc/puppetlabs/puppetserver/ca
+    networks:
+      devops:
+        aliases:
+          - puppet
+    restart: unless-stopped
+
+  puppet-agent-1:
+    build: ./agent
+    image: akash/puppet-agent:8
+    container_name: akash_agent_1
+    hostname: agent1.devops.local
+    ports:
+      - "8081:80"
+    volumes:
+      - ../puppet:/etc/puppetlabs/code:ro
+      - agent1-ssl:/etc/puppetlabs/puppet/ssl
+    depends_on:
+      - puppet-master
+    networks:
+      devops:
+        aliases:
+          - agent1
+    restart: unless-stopped
+
+  puppet-agent-2:
+    build: ./agent
+    image: akash/puppet-agent:8
+    container_name: akash_agent_2
+    hostname: agent2.devops.local
+    ports:
+      - "8086:80"
+    volumes:
+      - ../puppet:/etc/puppetlabs/code:ro
+      - agent2-ssl:/etc/puppetlabs/puppet/ssl
+    depends_on:
+      - puppet-master
+    networks:
+      devops:
+        aliases:
+          - agent2
+    restart: unless-stopped
+
+  nagios-core:
+    image: jasonrivers/nagios:latest
+    container_name: akash_nagios
+    ports:
+      - "8082:80"
+    environment:
+      - NAGIOSADMIN_USER=nagiosadmin
+      - NAGIOSADMIN_PASS=akash12301625
+    volumes:
+      - ../nagios/conf.d:/opt/nagios/etc/conf.d:ro
+      - ../nagios/localhost.cfg:/opt/nagios/etc/objects/localhost.cfg:ro
+    networks:
+      - devops
+    restart: unless-stopped
+
+  nagios-proxy:
+    image: nginx:alpine
+    container_name: akash_nagios_proxy
+    ports:
+      - "8083:80"
+    volumes:
+      - ./nagios-proxy.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - nagios-core
+    networks:
+      - devops
+    restart: unless-stopped
+
+networks:
+  devops:
+    driver: bridge
+
+volumes:
+  puppet-ssl:
+  puppet-ca:
+  agent1-ssl:
+  agent2-ssl:
+  ops-data:

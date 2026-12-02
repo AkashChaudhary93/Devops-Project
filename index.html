@@ -1,0 +1,969 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Project control center for Akash Choudhary's INT333 Puppet and Nagios capstone.">
+  <meta name="theme-color" content="#090d16">
+  <title>Project Control Center - Akash Choudhary</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --panel: #0c1220;
+      --surface: rgba(18, 24, 38, 0.85);
+      --surface-2: rgba(255, 255, 255, 0.03);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --indigo: #818cf8;
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.12);
+      --warn: #fbbf24;
+      --sidebar-w: 264px;
+      --radius: 14px;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    html { color-scheme: dark; }
+
+    body {
+      font-family: var(--font-sans);
+      color: var(--text);
+      background: var(--bg);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    .shell {
+      display: grid;
+      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+      height: 100vh;
+      height: 100dvh;
+    }
+
+    /* ---------------- Sidebar ---------------- */
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: linear-gradient(180deg, #0b1120, #090d16);
+      border-right: 1px solid var(--border);
+    }
+
+    .side-head {
+      padding: 22px 20px 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.18));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--accent);
+      flex: none;
+    }
+
+    .brand-mark svg { width: 20px; height: 20px; }
+    .brand-name { font-size: 14.5px; font-weight: 700; letter-spacing: -0.01em; display: block; }
+    .brand-sub { font-size: 10.5px; color: var(--muted); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+
+    .side-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 16px 12px 12px;
+    }
+
+    .side-scroll::-webkit-scrollbar { width: 8px; }
+    .side-scroll::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 8px; }
+
+    .nav-group { margin-bottom: 18px; }
+
+    .nav-label {
+      padding: 0 10px 8px;
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--dim);
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      width: 100%;
+      padding: 9px 10px;
+      margin-bottom: 2px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: transparent;
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: left;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 180ms ease, color 180ms ease, border-color 180ms ease;
+    }
+
+    .nav-btn svg { width: 16px; height: 16px; color: #7c8aa3; flex: none; transition: color 180ms ease; }
+
+    .nav-btn:hover {
+      background: rgba(255, 255, 255, 0.045);
+      color: var(--text);
+    }
+
+    .nav-btn:hover svg { color: #cbd5e1; }
+
+    .nav-btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+
+    .nav-btn[aria-current="page"] {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.14), rgba(56, 189, 248, 0.04));
+      border-color: rgba(56, 189, 248, 0.26);
+      color: #eaf6ff;
+    }
+
+    .nav-btn[aria-current="page"] svg { color: var(--accent); }
+
+    .nav-btn .live {
+      margin-left: auto;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.8);
+      flex: none;
+    }
+
+    .side-foot {
+      padding: 14px 20px 18px;
+      border-top: 1px solid var(--border);
+      font-size: 10.5px;
+      color: var(--dim);
+    }
+
+    .side-foot .row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin-bottom: 5px;
+    }
+
+    .side-foot a { color: var(--muted); text-decoration: none; }
+    .side-foot a:hover { color: var(--text); text-decoration: underline; }
+
+    .side-foot .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--ok);
+      flex: none;
+    }
+
+    /* ---------------- Main ---------------- */
+    .main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background:
+        radial-gradient(800px 420px at 85% -10%, rgba(56, 189, 248, 0.08), transparent 65%),
+        radial-gradient(700px 400px at 10% 0%, rgba(129, 140, 248, 0.07), transparent 62%),
+        var(--bg);
+      position: relative;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 22px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(9, 13, 22, 0.72);
+      backdrop-filter: blur(12px);
+      flex: none;
+      z-index: 10;
+    }
+
+    .crumb {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--dim);
+      white-space: nowrap;
+    }
+
+    .crumb-sep { color: #334155; }
+
+    .current-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .top-actions {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: none;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: #cbd5e1;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-decoration: none;
+      cursor: pointer;
+      transition: background 180ms ease, border-color 180ms ease, color 180ms ease;
+      min-height: 34px;
+    }
+
+    .btn svg { width: 14px; height: 14px; }
+    .btn:hover { background: rgba(255, 255, 255, 0.07); border-color: var(--border-strong); color: var(--text); }
+    .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+    .btn[hidden] { display: none; }
+
+    .btn--primary {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.32);
+      color: #dff3ff;
+    }
+
+    .btn--primary:hover { background: rgba(56, 189, 248, 0.2); }
+
+    .content {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    /* Overview */
+    .overview {
+      height: 100%;
+      overflow-y: auto;
+      padding: 34px 28px 40px;
+    }
+
+    .overview::-webkit-scrollbar { width: 10px; }
+    .overview::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 10px; }
+
+    .overview-inner { max-width: 1060px; margin: 0 auto; }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 12px;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 20px;
+      height: 1px;
+      background: linear-gradient(90deg, var(--accent), transparent);
+    }
+
+    h1 {
+      font-size: clamp(27px, 3.4vw, 38px);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+      max-width: 22ch;
+    }
+
+    h1 .grad {
+      background: linear-gradient(120deg, #ffffff 20%, #7dd3fc 68%, #a5b4fc 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .lede {
+      margin-top: 14px;
+      max-width: 72ch;
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 18px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .pill strong { color: #e2e8f0; font-weight: 600; }
+    .pill--ok { color: var(--ok); border-color: rgba(52,211,153,0.3); background: var(--ok-soft); }
+    .pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; }
+    .pill svg { width: 12px; height: 12px; }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+      margin: 32px 0 14px;
+    }
+
+    .section-head h2 {
+      font-size: 11.5px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+    }
+
+    .section-head p { font-size: 11.5px; color: var(--dim); }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 13px;
+    }
+
+    .card {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 18px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: inherit;
+      text-align: left;
+      text-decoration: none;
+      cursor: pointer;
+      font-family: inherit;
+      transition: transform 200ms ease, border-color 200ms ease, box-shadow 200ms ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.3);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    .card-icon {
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 9px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      color: var(--accent);
+    }
+
+    .card-icon svg { width: 18px; height: 18px; }
+
+    .card h3 { font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+
+    .card p { font-size: 11.5px; color: var(--muted); flex: 1; }
+
+    .card .go {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+
+    .card .go svg { width: 12px; height: 12px; transition: transform 180ms ease; }
+    .card:hover .go svg { transform: translateX(3px); }
+
+    .card .live-tag {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      color: var(--ok);
+      font-size: 9.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+    }
+
+    .live-tag .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--ok); }
+
+    .lower {
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+      gap: 13px;
+      margin-top: 14px;
+    }
+
+    .panel {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 18px;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .panel-head h3 {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .diagram {
+      display: block;
+      width: 100%;
+      max-height: 240px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #0b1020;
+      border: 1px solid var(--border);
+    }
+
+    .cmd {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 1.75;
+      background: #030712;
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 8px;
+      padding: 12px 14px;
+      color: #7dd3fc;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    .cmd .c { color: #64748b; }
+
+    .fact-list { list-style: none; display: grid; gap: 9px; }
+    .fact-list li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      font-size: 11.5px;
+    }
+    .fact-list li:last-child { border-bottom: none; padding-bottom: 0; }
+    .fact-list span:first-child { color: var(--muted); }
+    .fact-list span:last-child { color: #e2e8f0; font-weight: 600; text-align: right; }
+    .fact-list code { font-family: var(--font-mono); font-size: 10.5px; font-weight: 400; }
+
+    /* Viewer */
+    .viewer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: #fff;
+    }
+
+    .viewer[hidden] { display: none; }
+    .viewer iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+
+    .viewer-note {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      background: #0c1220;
+      border-top: 1px solid var(--border);
+      color: var(--dim);
+      font-size: 10.5px;
+    }
+
+    .viewer-note svg { width: 12px; height: 12px; flex: none; }
+    .viewer-note a { color: var(--muted); margin-left: auto; }
+    .viewer-note a:hover { color: var(--text); }
+
+    /* Mobile */
+    .mobile-nav-toggle { display: none; }
+
+    @media (max-width: 1080px) {
+      .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .lower { grid-template-columns: 1fr; }
+    }
+
+    @media (max-width: 780px) {
+      body { overflow: auto; }
+      .shell { grid-template-columns: 1fr; height: auto; min-height: 100dvh; }
+      .sidebar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      .side-head { padding: 12px 16px; }
+      .side-scroll {
+        display: flex;
+        gap: 8px;
+        overflow-x: auto;
+        padding: 8px 12px 12px;
+      }
+      .nav-group { margin: 0; display: flex; gap: 6px; }
+      .nav-label { display: none; }
+      .nav-btn {
+        width: auto;
+        white-space: nowrap;
+        margin: 0;
+        padding: 8px 11px;
+      }
+      .nav-btn .live { display: none; }
+      .side-foot { display: none; }
+      .main { min-height: calc(100dvh - 116px); }
+      .topbar { padding: 12px 16px; }
+      .crumb { display: none; }
+      .overview { padding: 24px 16px 32px; }
+      .cards { grid-template-columns: 1fr; }
+      .viewer { position: relative; height: calc(100dvh - 172px); }
+      .content { overflow: visible; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Project navigation">
+      <div class="side-head">
+        <a class="brand" href="#overview">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7L12 2.5Z"/>
+              <path d="M12 7.5 16 9.6v4.8L12 16.5 8 14.4V9.6L12 7.5Z"/>
+            </svg>
+          </span>
+          <span>
+            <span class="brand-name">Control Center</span>
+            <span class="brand-sub">INT333 Capstone</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="side-scroll">
+        <nav class="nav-group" aria-label="Overview">
+          <p class="nav-label">Workspace</p>
+          <a class="nav-btn" href="#overview" data-target="overview" data-title="Project Overview" aria-current="page">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+            Overview
+          </a>
+        </nav>
+
+        <nav class="nav-group" aria-label="Live systems">
+          <p class="nav-label">Live systems</p>
+          <a class="nav-btn" href="#ops" data-target="ops" data-title="Live Operations Console" data-src="ops.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17l6-6-6-6"/><path d="M12 19h8"/></svg>
+            Operations Console
+            <span class="live" aria-label="demo ready"></span>
+          </a>
+          <a class="nav-btn" href="#agent" data-target="agent" data-title="Puppet Agent 1" data-src="http://localhost:8081/">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>
+            Agent Status
+            <span class="live" aria-label="running"></span>
+          </a>
+          <a class="nav-btn" href="#agent2" data-target="agent2" data-title="Puppet Agent 2" data-src="http://localhost:8086/">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>
+            Agent 2 Status
+            <span class="live" aria-label="running"></span>
+          </a>
+          <a class="nav-btn" href="#nagios" data-target="nagios" data-title="Nagios Core" data-src="http://localhost:8083/nagios/">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 12h-4l-3 8-4-16-3 8H2"/></svg>
+            Nagios Dashboard
+            <span class="live" aria-label="running"></span>
+          </a>
+        </nav>
+
+        <nav class="nav-group" aria-label="Deliverables">
+          <p class="nav-label">Deliverables</p>
+          <a class="nav-btn" href="#slides" data-target="slides" data-title="Presentation Deck" data-src="presentation/index.html">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+            Presentation
+          </a>
+          <a class="nav-btn" href="#report" data-target="report" data-title="Final Project Report" data-src="final_report/FINAL_PROJECT_REPORT.pdf">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+            Final Report
+          </a>
+          <a class="nav-btn" href="#synopsis" data-target="synopsis" data-title="Project Synopsis" data-src="Akash_12301625_Puppet_Nagios_Synopsis.pdf">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+            Synopsis
+          </a>
+        </nav>
+
+        <nav class="nav-group" aria-label="Documentation">
+          <p class="nav-label">Documentation</p>
+          <a class="nav-btn" href="HOW_TO_RUN_AND_USE.md" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+            How to Run
+          </a>
+          <a class="nav-btn" href="README.md" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+            README
+          </a>
+        </nav>
+      </div>
+
+      <div class="side-foot">
+        <div class="row"><span class="dot" aria-hidden="true"></span> Local stack running</div>
+        <div class="row">Akash Choudhary &middot; 12301625</div>
+        <div class="row"><a href="https://localhost:8082/nagios/" target="_blank" rel="noopener">Direct Nagios :8082</a></div>
+      </div>
+    </aside>
+
+    <div class="main">
+      <header class="topbar">
+        <span class="crumb">Workspace</span>
+        <span class="crumb-sep">/</span>
+        <span class="current-title" id="currentTitle">Project Overview</span>
+        <div class="top-actions">
+          <button class="btn" id="refreshBtn" type="button" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+            Reload
+          </button>
+          <a class="btn btn--primary" id="openBtn" href="#overview" hidden>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6M10 14 21 3"/></svg>
+            Open in new tab
+          </a>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="overview" id="overview" aria-label="Project overview">
+          <div class="overview-inner">
+            <p class="eyebrow">Lovely Professional University &middot; INT333</p>
+            <h1>Centralized config management, <span class="grad">continuously monitored.</span></h1>
+            <p class="lede">
+              Puppet enforces the desired state of every server in one catalog; Nagios Core watches the
+              resulting services around the clock. Use this control center to jump into either live system
+              or review the project deliverables.
+            </p>
+
+            <div class="meta-row">
+              <span class="pill pill--ok"><span class="dot" aria-hidden="true"></span><strong>Stack online</strong> &middot; 7 containers</span>
+              <span class="pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                <strong>Akash Choudhary</strong> &middot; 12301625 &middot; Roll 11
+              </span>
+              <span class="pill">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 4 2 10l10 6 10-6Z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
+                Supervisor: Ms. Manpreet Kaur
+              </span>
+            </div>
+
+            <div class="section-head">
+              <h2>Open a workspace</h2>
+              <p>Each destination loads inside this frame</p>
+            </div>
+
+            <div class="cards">
+              <button class="card" type="button" data-target="ops" data-src="ops.html" data-title="Live Operations Console">
+                <span class="live-tag"><span class="dot"></span>LIVE</span>
+                <span class="card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17l6-6-6-6"/><path d="M12 19h8"/></svg>
+                </span>
+                <h3>Live Operations Console</h3>
+                <p>Drive the demo: real puppet apply, sabotage drift, Nagios checks and the TC-01 → TC-05 suite.</p>
+                <span class="go">Open console
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+              </button>
+
+              <button class="card" type="button" data-target="agent" data-src="http://localhost:8081/" data-title="Puppet Agent 1">
+                <span class="live-tag"><span class="dot"></span>LIVE</span>
+                <span class="card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>
+                </span>
+                <h3>Puppet Agent Status</h3>
+                <p>Catalog state for agent1.devops.local — 3 applied classes and 18 managed resources in sync.</p>
+                <span class="go">Open dashboard
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+              </button>
+
+              <button class="card" type="button" data-target="agent2" data-src="http://localhost:8086/" data-title="Puppet Agent 2">
+                <span class="live-tag"><span class="dot"></span>LIVE</span>
+                <span class="card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>
+                </span>
+                <h3>Puppet Agent 2</h3>
+                <p>Second managed node, agent2.devops.local — same catalog, independently enforced.</p>
+                <span class="go">Open dashboard
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+              </button>
+
+              <button class="card" type="button" data-target="nagios" data-src="http://localhost:8083/nagios/" data-title="Nagios Core">
+                <span class="live-tag"><span class="dot"></span>LIVE</span>
+                <span class="card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 8-4-16-3 8H2"/></svg>
+                </span>
+                <h3>Nagios Monitoring</h3>
+                <p>Service and host checks from Nagios Core, pre-authenticated for this local demo.</p>
+                <span class="go">Open monitor
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+              </button>
+
+              <button class="card" type="button" data-target="slides" data-src="presentation/index.html" data-title="Presentation Deck">
+                <span class="card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+                </span>
+                <h3>Presentation Deck</h3>
+                <p>The 16:9 capstone presentation covering architecture, implementation and test results.</p>
+                <span class="go">View slides
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+              </button>
+
+              <button class="card" type="button" data-target="report" data-src="final_report/FINAL_PROJECT_REPORT.pdf" data-title="Final Project Report">
+                <span class="card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M16 13H8M16 17H8M10 9H8"/></svg>
+                </span>
+                <h3>Final Report</h3>
+                <p>The complete written report — design, Puppet modules, Nagios definitions and evaluation.</p>
+                <span class="go">Read report
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+              </button>
+
+              <button class="card" type="button" data-target="synopsis" data-src="Akash_12301625_Puppet_Nagios_Synopsis.pdf" data-title="Project Synopsis">
+                <span class="card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></svg>
+                </span>
+                <h3>Project Synopsis</h3>
+                <p>Approved synopsis with the problem statement, objectives and proposed architecture.</p>
+                <span class="go">Open synopsis
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+              </button>
+
+              <a class="card" href="puppet/manifests/site.pp" target="_blank" rel="noopener">
+                <span class="card-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m8 6-6 6 6 6M16 6l6 6-6 6"/></svg>
+                </span>
+                <h3>Puppet Codebase</h3>
+                <p>Catalog entry point and the nginx_server, ssh_hardening and nrpe_monitoring modules.</p>
+                <span class="go">Browse code
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+              </a>
+            </div>
+
+            <div class="lower">
+              <div class="panel">
+                <div class="panel-head">
+                  <h3>Architecture</h3>
+                  <span class="pill" style="font-size:9.5px;padding:3px 8px">Puppet &rarr; Nodes &rarr; Nagios</span>
+                </div>
+                <img class="diagram" src="final_report/diagram_akash_puppet.png" alt="Architecture diagram: Puppet master distributes catalogs to agent nodes, which are monitored by Nagios Core." loading="lazy">
+              </div>
+
+              <div class="panel">
+                <div class="panel-head"><h3>Environment</h3></div>
+                <ul class="fact-list">
+                  <li><span>Puppet master</span><span>Puppet Server TLS :8140</span></li>
+                  <li><span>Puppet node</span><span><code>agent1.devops.local</code></span></li>
+                  <li><span>Second node</span><span><code>agent2.devops.local</code></span></li>
+                  <li><span>Web server</span><span>nginx :8081 / :8086</span></li>
+                  <li><span>Monitoring</span><span>Nagios Core :8082</span></li>
+                  <li><span>Operations API</span><span>preview :8080/api</span></li>
+                  <li><span>Managed classes</span><span>3</span></li>
+                  <li><span>Environment</span><span>production</span></li>
+                </ul>
+              </div>
+            </div>
+
+            <div class="section-head">
+              <h2>Run the stack</h2>
+              <p>Docker Compose &middot; local simulation</p>
+            </div>
+            <pre class="cmd"><span class="c"># start the full stack (Puppet master + 2 agents + Nagios + portal + API)</span>
+cd local-simulation
+docker compose up -d --build
+
+<span class="c"># endpoints</span>
+http://localhost:8080   <span class="c"># control center + operations console</span>
+http://localhost:8081   <span class="c"># Puppet agent 1</span>
+http://localhost:8086   <span class="c"># Puppet agent 2</span>
+https://localhost:8140  <span class="c"># Puppet Server (self-signed TLS)</span>
+http://localhost:8082   <span class="c"># Nagios Core (nagiosadmin / akash12301625)</span></pre>
+          </div>
+        </section>
+
+        <div class="viewer" id="viewer" hidden>
+          <iframe id="frame" title="Embedded workspace" src="about:blank"></iframe>
+          <div class="viewer-note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+            <span>Embedded view — some pages may block framing. Use “Open in new tab” if it stays blank.</span>
+            <a href="#overview" id="backOverview">Back to overview</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const viewer = document.getElementById('viewer');
+      const frame = document.getElementById('frame');
+      const overview = document.getElementById('overview');
+      const titleEl = document.getElementById('currentTitle');
+      const openBtn = document.getElementById('openBtn');
+      const refreshBtn = document.getElementById('refreshBtn');
+      const backBtn = document.getElementById('backOverview');
+      const navButtons = Array.from(document.querySelectorAll('[data-target]'));
+
+      function findNav(target) {
+        return navButtons.find(el => el.dataset.target === target);
+      }
+
+      function setActive(target) {
+        navButtons.forEach(el => {
+          if (el.dataset.target === target) el.setAttribute('aria-current', 'page');
+          else el.removeAttribute('aria-current');
+        });
+      }
+
+      function showOverview() {
+        viewer.hidden = true;
+        overview.hidden = false;
+        titleEl.textContent = 'Project Overview';
+        openBtn.hidden = true;
+        refreshBtn.hidden = true;
+        setActive('overview');
+        document.title = 'Project Control Center - Akash Choudhary';
+        frame.src = 'about:blank';
+      }
+
+      function show(target, updateHash = true) {
+        if (target === 'overview') {
+          showOverview();
+          if (updateHash) history.replaceState(null, '', '#overview');
+          return;
+        }
+        const nav = findNav(target);
+        if (!nav) return;
+        const src = nav.dataset.src;
+        const title = nav.dataset.title || target;
+
+        overview.hidden = true;
+        viewer.hidden = false;
+        frame.src = src;
+        titleEl.textContent = title;
+        openBtn.href = src;
+        openBtn.hidden = false;
+        refreshBtn.hidden = false;
+        setActive(target);
+        document.title = title + ' - Control Center';
+        if (updateHash) history.replaceState(null, '', '#' + target);
+      }
+
+      navButtons.forEach(el => {
+        el.addEventListener('click', function (event) {
+          event.preventDefault();
+          show(el.dataset.target);
+        });
+      });
+
+      refreshBtn.addEventListener('click', function () {
+        try { frame.contentWindow.location.reload(); }
+        catch (err) { frame.src = frame.src; }
+      });
+
+      backBtn.addEventListener('click', function (event) {
+        event.preventDefault();
+        show('overview');
+      });
+
+      window.addEventListener('hashchange', function () {
+        const target = location.hash.replace('#', '') || 'overview';
+        show(target, false);
+      });
+
+      const initial = location.hash.replace('#', '') || 'overview';
+      show(initial, false);
+    })();
+  </script>
+</body>
+</html>

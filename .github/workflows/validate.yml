@@ -1,0 +1,41 @@
+name: Validate Puppet code and Docker stack
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  validate:
+    name: Puppet syntax + ERB + Compose
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+
+      - name: Build Puppet agent image
+        run: docker build -t akash/puppet-agent:8 local-simulation/agent
+
+      - name: Validate Puppet manifests
+        run: |
+          docker run --rm --entrypoint /opt/puppetlabs/bin/puppet \
+            -v "$PWD:/work" -w /work akash/puppet-agent:8 \
+            parser validate puppet/manifests/site.pp $(find puppet/modules -name '*.pp' -type f)
+
+      - name: Validate ERB templates
+        run: |
+          ruby -rerb -e '
+            Dir.glob("puppet/modules/**/*.erb").each do |f|
+              RubyVM::InstructionSequence.compile(ERB.new(File.read(f)).src)
+              puts "OK  #{f}"
+            end
+          '
+
+      - name: Validate Docker Compose file
+        run: docker compose -f local-simulation/docker-compose.yml config --quiet
+
+      - name: Check requested deployments
+        run: |
+          echo "Puppet validation passed. Deployment step can now promote this commit."
+          echo "Add a kubectl/ssh/docker context here for continuous deployment."

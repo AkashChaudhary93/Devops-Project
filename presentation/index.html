@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INT333 Capstone Presentation - Akash Choudhary</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+        :root {
+            --bg-dark: #090d16;
+            --bg-card: rgba(18, 24, 38, 0.85);
+            --border-card: rgba(255, 255, 255, 0.1);
+            --accent-blue: #38bdf8;
+            --accent-purple: #818cf8;
+            --accent-emerald: #34d399;
+            --text-light: #f8fafc;
+            --text-muted: #94a3b8;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-light);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+        }
+        .slide {
+            position: absolute;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            display: flex; flex-direction: column;
+            justify-content: center; align-items: center;
+            padding: 60px 100px;
+            opacity: 0; pointer-events: none;
+            transform: translateX(60px);
+            transition: all 0.4s ease;
+        }
+        .slide.active { opacity: 1; pointer-events: auto; transform: translateX(0); }
+        .slide-content { width: 100%; max-width: 1150px; }
+        .slide-title { font-size: 32px; font-weight: 800; margin-bottom: 20px; background: linear-gradient(135deg, #ffffff, #94a3b8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+        .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+        .card { background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 12px; padding: 24px; }
+        .card-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; color: #fff; }
+        .card-text { font-size: 13.5px; color: var(--text-muted); line-height: 1.6; }
+        pre { background: #030712; padding: 16px; border-radius: 8px; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #38bdf8; line-height: 1.45; }
+        .deck-controls {
+            position: fixed; bottom: 20px; left: 50%;
+            transform: translateX(-50%);
+            display: flex; align-items: center; gap: 16px;
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid rgba(255,255,255,0.15);
+            padding: 8px 20px; border-radius: 30px;
+            z-index: 1000;
+        }
+        .control-btn { background: transparent; border: none; color: #94a3b8; font-size: 16px; cursor: pointer; padding: 4px 8px; }
+        .control-btn:hover { color: #fff; }
+        @media print {
+            body { overflow: visible; height: auto; background: #090d16 !important; }
+            .deck-controls { display: none !important; }
+            .slide { position: relative !important; opacity: 1 !important; transform: none !important; page-break-after: always !important; height: 100vh !important; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Slide 1 -->
+    <div class="slide active" data-slide="1" style="text-align: center;">
+        <div class="slide-content" style="align-items: center;">
+            <div style="font-size: 12px; letter-spacing: 2px; color: #fbbf24; font-weight: 700;">LOVELY PROFESSIONAL UNIVERSITY &bull; INT333</div>
+            <h1 style="font-size: 38px; font-weight: 800; margin: 20px 0; max-width: 900px;">Centralized Server Configuration Management with Puppet &amp; Continuous Service Monitoring using Nagios Core</h1>
+            <div style="background: rgba(255,255,255,0.05); padding: 16px 30px; border-radius: 10px; display: inline-flex; gap: 40px; text-align: left; border: 1px solid rgba(255,255,255,0.1);">
+                <div>
+                    <div style="font-size: 11px; color: #38bdf8; font-weight: 700;">SUBMITTED BY:</div>
+                    <strong>Akash Choudhary</strong><br>
+                    Reg No: 12301625 | Roll: 11
+                </div>
+                <div>
+                    <div style="font-size: 11px; color: #38bdf8; font-weight: 700;">GUIDED BY:</div>
+                    <strong>Ms. Manpreet Kaur</strong><br>
+                    Assistant Professor, CSE
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Slide 2 -->
+    <div class="slide" data-slide="2">
+        <div class="slide-content">
+            <h2 class="slide-title">Architecture: Puppet Master-Agent &amp; Nagios</h2>
+            <div class="card">
+                <pre>
+ENTERPRISE MANAGEMENT NETWORK
++-----------------------------------------------------------------------------+
+| +---------------------------------+ +---------------------------------+ |
+| | Puppet Master Server            | | Nagios Monitoring Server        | |
+| | (Ubuntu 24.04 Server)           | | (Ubuntu 24.04 Server)           | |
+| | * Puppet Server Daemon (:8140)  | | * Nagios Core 4.5.2 Engine      | |
+| | * SSL Certificate Authority     | | * Apache Web Dashboard (CGI)    | |
+| | * Module Registry (site.pp)     | | * check_http / check_tcp        | |
+| | * Catalog Compilation Engine    | | * check_nrpe Remote Probes      | |
+| +----------------+----------------+ +----------------+----------------+ |
+|                  |                                   |                  |
+|                  | (SSL Port 8140 Catalog)           | (NRPE Port 5666) |
+| +----------------v-----------------------------------v----------------+ |
+| | Managed Server Fleet (Agent Nodes)                                  | |
+| | +---------------------------+         +---------------------------+ | |
+| | | Web Server Node (Agent 1) |         | App Service Node (Agent 2)| | |
+| | | * Puppet Agent Client     |         | * Puppet Agent Client     | | |
+| | | * Nginx Service (Port 80) |         | * Backend Daemon (Port 80)| | |
+| | | * SSH Hardening Baseline  |         | * SSH Hardening Baseline  | | |
+| | | * NRPE Daemon (Port 5666) |         | * NRPE Daemon (Port 5666) | | |
+| | +---------------------------+         +---------------------------+ | |
+| +---------------------------------------------------------------------+ |
++-----------------------------------------------------------------------------+</pre>
+            </div>
+        </div>
+    </div>
+
+    <!-- Slide 3 -->
+    <div class="slide" data-slide="3">
+        <div class="slide-content">
+            <h2 class="slide-title">Declarative Puppet Modules</h2>
+            <div class="grid-3">
+                <div class="card">
+                    <h3 class="card-title">nginx_server</h3>
+                    <p class="card-text">Installs Nginx, pushes ERB virtual host configuration templates, and ensures the service is running and enabled.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">ssh_hardening</h3>
+                    <p class="card-text">Enforces enterprise security baselines: disables root login via SSH and mandates public-key authentication.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">nrpe_monitoring</h3>
+                    <p class="card-text">Deploys Nagios Remote Plugin Executor (NRPE), whitelists Nagios Server IP, and exposes deep OS metrics.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Slide 4 -->
+    <div class="slide" data-slide="4">
+        <div class="slide-content">
+            <h2 class="slide-title">Testing &amp; Chaos Engineering (TC-01 to TC-05)</h2>
+            <div class="card">
+                <table style="width: 100%; border-collapse: collapse; font-size: 13px;">
+                    <tr style="color: #38bdf8; border-bottom: 1px solid #334155;">
+                        <th style="padding: 10px; text-align: left;">Test</th>
+                        <th style="padding: 10px; text-align: left;">Fault Injected</th>
+                        <th style="padding: 10px; text-align: left;">Nagios Response</th>
+                        <th style="padding: 10px; text-align: left;">Puppet Remediation</th>
+                        <th style="padding: 10px; text-align: left;">Status</th>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #1e293b;">
+                        <td style="padding: 10px;">TC-01</td><td>Clean catalog run</td><td>Baseline OK</td><td>Packages installed</td><td style="color: #34d399; font-weight: bold;">PASS</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #1e293b;">
+                        <td style="padding: 10px;">TC-02</td><td>Access Web IP</td><td>check_http reports OK</td><td>State maintained</td><td style="color: #34d399; font-weight: bold;">PASS</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #1e293b;">
+                        <td style="padding: 10px;">TC-03</td><td>Stop Nginx manually</td><td>HARD CRITICAL on Port 80</td><td>Tampering detected</td><td style="color: #34d399; font-weight: bold;">PASS</td>
+                    </tr>
+                    <tr style="border-bottom: 1px solid #1e293b;">
+                        <td style="padding: 10px;">TC-04</td><td>Run puppet agent -t</td><td>Service restarted</td><td>Drift automatically corrected</td><td style="color: #34d399; font-weight: bold;">PASS</td>
+                    </tr>
+                    <tr>
+                        <td style="padding: 10px;">TC-05</td><td>Recheck dashboard</td><td>Restored to GREEN OK</td><td>Full compliance restored</td><td style="color: #34d399; font-weight: bold;">PASS</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Slide 5 -->
+    <div class="slide" data-slide="5">
+        <div class="slide-content">
+            <h2 class="slide-title">Live Implementation &amp; Demonstration Console</h2>
+            <div class="grid-3">
+                <div class="card">
+                    <h3 class="card-title">Puppet Server + 2 Agents</h3>
+                    <p class="card-text">Ubuntu 24.04 + Puppet 8.10 agents fetch signed catalogs from the Puppet master over TLS :8140, enforcing nginx_server, ssh_hardening and nrpe_monitoring — 18 resources per node.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">Nagios Core</h3>
+                    <p class="card-text">18 active checks: HTTP, PING, SSH and NRPE load / disk / nginx-process probes across both agents.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">Operations API</h3>
+                    <p class="card-text">Runs real puppet apply, injects drift, compiles the live catalog and forces Nagios checks — all from the portal.</p>
+                </div>
+            </div>
+            <div class="card" style="margin-top: 14px;">
+                <h3 class="card-title">Closed-loop demo · 5/5 verified</h3>
+                <p class="card-text">Detect &rarr; re-apply &rarr; verify: nginx is stopped, Nagios raises CRITICAL, <code>puppet apply</code> restores the service and Nagios returns to OK. The dry-run compliance mode reports drift without changing anything.</p>
+            </div>
+            <p style="margin-top: 14px; color: #94a3b8; font-size: 12px;">Open <strong>http://localhost:8080/#ops</strong> during the viva and run each step live.</p>
+        </div>
+    </div>
+
+    <!-- Slide 6 -->
+    <div class="slide" data-slide="6">
+        <div class="slide-content">
+            <h2 class="slide-title">Activate the Full Setup — Step by Step</h2>
+            <ol class="steps" style="margin: 8px 0 0 0; padding-left: 18px; font-size: 14px; color: #e2e8f0; line-height: 1.9;">
+                <li>Open a terminal in <code>local-simulation/</code>:
+                    <br><code>docker compose up -d --build</code> (first run builds the images; if it was already built: <code>docker compose up -d</code>)</li>
+                <li>Wait for the seven containers:
+                    <br><code>docker ps --filter name=akash_</code> — master shows "(healthy)"</li>
+                <li>Verify the master answers TLS:
+                    <br><code>curl -sk https://localhost:8140/status/v1/simple</code> → 200</li>
+                <li>Open <strong>http://localhost:8080/#ops</strong>: master tile green, 18 services green, catalog compiled.</li>
+                <li>Prove master-agent TLS: click <strong>puppet agent · agent1</strong> — it logs
+                    <code>Requesting catalog from puppet:8140</code> and exits 0.</li>
+                <li>Run the live loop: <strong>Run TC-01 → TC-05 suite</strong> → <strong>5/5 passed</strong>.</li>
+            </ol>
+            <p style="margin-top: 10px; color: #94a3b8; font-size: 12px;">Tip: the full stack is also reachable as <code>http://localhost:8080</code> from the main frame sidebar.</p>
+        </div>
+    </div>
+
+    <!-- Slide 7 -->
+    <div class="slide" data-slide="7">
+        <div class="slide-content">
+            <h2 class="slide-title">What It Basically Does</h2>
+            <div class="grid-3">
+                <div class="card">
+                    <h3 class="card-title">Puppet Server (TLS :8140)</h3>
+                    <p class="card-text">One server for the whole network: it stores the puppet code, signs certificate requests (autosign is on) and serves compiled catalogs to agents over HTTPS.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">Two agent nodes</h3>
+                    <p class="card-text">Ubuntu 24.04 + Puppet 8 agents run on :8081 and :8086. They fetch the catalog from the master and render an “In sync” status page.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">Nagios Core (:8082 / proxy :8083)</h3>
+                    <p class="card-text">18 checks: HTTP, PING, SSH, NRPE disk, NRPE load and an nginx-process probe — every minute, auto-notifying for this local demo.</p>
+                </div>
+            </div>
+            <div class="grid-3">
+                <div class="card">
+                    <h3 class="card-title">nginx_server module</h3>
+                    <p class="card-text">Installs Nginx on each agent, pushes the ERB virtual-host template, and keeps the service running — the web tier of the demo.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">ssh_hardening module</h3>
+                    <p class="card-text">Security baseline: root SSH login disabled, public-key authentication mandatory, authentication retry attempts capped.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">nrpe_monitoring module</h3>
+                    <p class="card-text">Installs Nagios Remote Plugin Executor and defines plugin commands (check_load, check_disk, check_nginx) so Nagios can see node-side health.</p>
+                </div>
+            </div>
+            <div class="card" style="margin-top: 14px;">
+                <h3 class="card-title">The closed loop</h3>
+                <p class="card-text">If nginx is killed, Nagios raises HTTP CRITICAL; the next <code>puppet agent -t</code> (or apply) restarts it through the catalog, and Nagios returns to OK — detect, re-apply, verify.</p>
+            </div>
+            <p style="margin-top: 14px; color: #94a3b8; font-size: 12px;">Summary: a master node centralizes config, agents enforce it, Nagios watches it — the whole INT333 capstone in one live console.</p>
+        </div>
+    </div>
+
+    <!-- Slide 8 -->
+    <div class="slide" data-slide="8">
+        <div class="slide-content">
+            <h2 class="slide-title">From Lab to Production — Hardening the Setup</h2>
+            <div class="grid-3">
+                <div class="card">
+                    <h3 class="card-title">1 · CI validation</h3>
+                    <p class="card-text">GitHub Actions runs <code>puppet parser validate</code>, ERB syntax checks and <code>docker compose config</code> on every push before deployment.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">2 · Autosign allow-list</h3>
+                    <p class="card-text">A CSR policy script signs only agent1 and agent2. Unknown nodes stay pending for manual approval instead of being trusted automatically.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">3 · Alert routing</h3>
+                    <p class="card-text">Nagios PROBLEM/RECOVERY notifications POST to a webhook; swap that command for real email or Slack in production.</p>
+                </div>
+            </div>
+            <div class="grid-3">
+                <div class="card">
+                    <h3 class="card-title">4 · Persistent reporting</h3>
+                    <p class="card-text">Events, alerts and one-minute status snapshots live in the <code>ops-data</code> volume and survive restarts — visible in the console.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">5 · Persisted CA</h3>
+                    <p class="card-text">The Puppet Server CA is stored in its own volume, so recreating the container does not invalidate agent certificates.</p>
+                </div>
+                <div class="card">
+                    <h3 class="card-title">Still to add later</h3>
+                    <p class="card-text">PuppetDB for long-term resource reports, scheduled CI deployments, and TLS certificate rotation — clearly identified as future work.</p>
+                </div>
+            </div>
+            <p style="margin-top: 14px; color: #94a3b8; font-size: 12px;">These five changes turn the lab into a defensible, production-minded DevOps design.</p>
+        </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="deck-controls">
+        <button class="control-btn" id="prevBtn">&larr;</button>
+        <span id="counter" style="color: #38bdf8; font-family: monospace; font-size: 13px;">1 / 5</span>
+        <button class="control-btn" id="nextBtn">&rarr;</button>
+        <button class="control-btn" onclick="window.print()">🖨️ PDF</button>
+    </div>
+
+    <script>
+        const slides = document.querySelectorAll('.slide');
+        let cur = 0;
+        function show(i) {
+            if (i < 0) i = 0;
+            if (i >= slides.length) i = slides.length - 1;
+            slides.forEach((s, idx) => s.classList.toggle('active', idx === i));
+            cur = i;
+            document.getElementById('counter').textContent = `${cur + 1} / ${slides.length}`;
+        }
+        document.getElementById('prevBtn').onclick = () => show(cur - 1);
+        document.getElementById('nextBtn').onclick = () => show(cur + 1);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'ArrowRight' || e.key === ' ') show(cur + 1);
+            if (e.key === 'ArrowLeft') show(cur - 1);
+            if (e.key.toLowerCase() === 'f') document.documentElement.requestFullscreen();
+        });
+        show(0);
+    </script>
+</body>
+</html>
+

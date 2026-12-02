@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Puppet-managed node status page for Akash Choudhary's INT333 capstone project.">
+  <meta name="theme-color" content="#090d16">
+  <title>Puppet Agent 1 - Akash Choudhary</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --surface: rgba(18, 24, 38, 0.85);
+      --surface-strong: #131a2a;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.12);
+      --ok: #34d399;
+      --ok-soft: rgba(52, 211, 153, 0.12);
+      --radius: 14px;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { color-scheme: dark; }
+
+    body {
+      min-height: 100vh;
+      font-family: var(--font-sans);
+      color: var(--text);
+      background:
+        radial-gradient(900px 500px at 12% -8%, rgba(56, 189, 248, 0.12), transparent 60%),
+        radial-gradient(800px 450px at 92% 4%, rgba(129, 140, 248, 0.10), transparent 62%),
+        var(--bg);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Faint technical grid */
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 48px 48px;
+      mask-image: linear-gradient(180deg, rgba(0,0,0,0.7), transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 24px 40px;
+    }
+
+    /* ---------- Top bar ---------- */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: inherit;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: linear-gradient(145deg, rgba(56, 189, 248, 0.22), rgba(129, 140, 248, 0.18));
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      box-shadow: 0 6px 18px rgba(56, 189, 248, 0.14);
+      flex: none;
+    }
+
+    .brand-mark svg { width: 20px; height: 20px; color: var(--accent); }
+
+    .brand-name { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 11.5px; color: var(--muted); font-weight: 500; }
+
+    .topbar-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .chip code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: #cbd5e1;
+    }
+
+    .chip--ok {
+      color: var(--ok);
+      border-color: rgba(52, 211, 153, 0.35);
+      background: var(--ok-soft);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55);
+      animation: pulse 2.4s ease-out infinite;
+      flex: none;
+    }
+
+    @keyframes pulse {
+      0%   { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.5); }
+      70%  { box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+
+    /* ---------- Hero ---------- */
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(280px, 0.65fr);
+      gap: 28px;
+      align-items: stretch;
+      padding: 40px 0 32px;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 14px;
+    }
+
+    .eyebrow::before {
+      content: "";
+      width: 22px;
+      height: 1px;
+      background: linear-gradient(90deg, var(--accent), transparent);
+    }
+
+    h1 {
+      font-size: clamp(30px, 4.4vw, 46px);
+      line-height: 1.08;
+      letter-spacing: -0.03em;
+      font-weight: 800;
+      max-width: 15ch;
+    }
+
+    h1 .grad {
+      background: linear-gradient(120deg, #ffffff 20%, #7dd3fc 70%, #a5b4fc 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .lede {
+      margin-top: 16px;
+      max-width: 58ch;
+      font-size: 14.5px;
+      color: var(--muted);
+    }
+
+    .student {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 22px;
+      margin-top: 22px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .student strong { color: #e2e8f0; font-weight: 600; }
+
+    .student span {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .student svg { width: 14px; height: 14px; color: #64748b; flex: none; }
+
+    /* Status card */
+    .status-card {
+      position: relative;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: linear-gradient(160deg, rgba(52, 211, 153, 0.09), var(--surface) 42%);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      text-align: center;
+      box-shadow: 0 22px 50px rgba(0, 0, 0, 0.35);
+    }
+
+    .status-card::after {
+      content: "";
+      position: absolute;
+      top: -60px;
+      right: -60px;
+      width: 170px;
+      height: 170px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(52, 211, 153, 0.18), transparent 68%);
+      pointer-events: none;
+    }
+
+    .gauge {
+      --pct: 100;
+      width: 118px;
+      height: 118px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background:
+        conic-gradient(var(--ok) calc(var(--pct) * 1%), rgba(255, 255, 255, 0.08) 0);
+      position: relative;
+      box-shadow: 0 0 34px rgba(52, 211, 153, 0.22);
+    }
+
+    .gauge::before {
+      content: "";
+      position: absolute;
+      inset: 9px;
+      border-radius: 50%;
+      background: #0d1320;
+    }
+
+    .gauge-inner {
+      position: relative;
+      display: grid;
+      place-items: center;
+      gap: 1px;
+    }
+
+    .gauge-value { font-size: 26px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+    .gauge-label { font-size: 9.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+
+    .status-title { font-size: 15px; font-weight: 700; }
+    .status-text { font-size: 12px; color: var(--muted); max-width: 30ch; }
+
+    /* ---------- Stats strip ---------- */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 36px;
+    }
+
+    .stat {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.025);
+      padding: 14px 16px;
+    }
+
+    .stat-label {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .stat-value {
+      margin-top: 4px;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .stat-value small { font-size: 11.5px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+
+    /* ---------- Section heading ---------- */
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+
+    .section-head h2 {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #cbd5e1;
+    }
+
+    .section-head p { font-size: 12px; color: var(--muted); }
+
+    /* ---------- Module cards ---------- */
+    .modules {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 34px;
+    }
+
+    .module {
+      position: relative;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      padding: 20px;
+      transition: border-color 220ms ease, transform 220ms ease, box-shadow 220ms ease;
+    }
+
+    .module:hover {
+      border-color: rgba(56, 189, 248, 0.32);
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+    }
+
+    .module-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .module-icon {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      color: var(--accent);
+      flex: none;
+    }
+
+    .module-icon svg { width: 19px; height: 19px; }
+
+    .badge-ok {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: var(--ok-soft);
+      border: 1px solid rgba(52, 211, 153, 0.28);
+      color: var(--ok);
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .badge-ok svg { width: 11px; height: 11px; }
+
+    .module h3 { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+
+    .module-desc {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+      min-height: 36px;
+    }
+
+    .resources {
+      list-style: none;
+      border-top: 1px solid var(--border);
+      margin-top: 14px;
+      padding-top: 12px;
+      display: grid;
+      gap: 9px;
+    }
+
+    .resources li {
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      min-width: 0;
+    }
+
+    .resources svg {
+      width: 13px;
+      height: 13px;
+      color: var(--ok);
+      flex: none;
+      margin-top: 2px;
+    }
+
+    .resources .path {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: var(--muted);
+      overflow-wrap: anywhere;
+    }
+
+    /* ---------- Resource table ---------- */
+    .table-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+      overflow: hidden;
+      margin-bottom: 34px;
+    }
+
+    .table-scroll { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+      min-width: 620px;
+    }
+
+    thead th {
+      text-align: left;
+      padding: 12px 18px;
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.03);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 12px 18px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      color: #cbd5e1;
+      vertical-align: middle;
+    }
+
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    td.mono {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: #e2e8f0;
+      overflow-wrap: anywhere;
+    }
+
+    .type-tag {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-strong);
+      background: rgba(255, 255, 255, 0.04);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+
+    .state {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--ok);
+      font-weight: 600;
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+
+    .state svg { width: 12px; height: 12px; }
+
+    /* ---------- Footer ---------- */
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding-top: 22px;
+      border-top: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    footer a { color: #cbd5e1; text-decoration: none; }
+    footer a:hover { color: var(--text); text-decoration: underline; }
+
+    .foot-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px 18px;
+      flex-wrap: wrap;
+    }
+
+    .foot-meta span { display: inline-flex; align-items: center; gap: 6px; }
+    .foot-meta svg { width: 13px; height: 13px; color: #64748b; }
+
+    /* ---------- Focus & motion ---------- */
+    a:focus-visible,
+    .module:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+      border-radius: 6px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+      }
+    }
+
+    /* ---------- Responsive ---------- */
+    @media (max-width: 940px) {
+      .hero { grid-template-columns: 1fr; padding-top: 32px; }
+      .status-card { flex-direction: row; text-align: left; }
+      .status-card .status-text { max-width: none; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .modules { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 720px) {
+      .wrap { padding: 20px 16px 32px; }
+      .topbar { flex-direction: column; align-items: flex-start; }
+      .topbar-meta { justify-content: flex-start; }
+      .modules { grid-template-columns: 1fr; }
+      .status-card { flex-direction: column; text-align: center; }
+      .module-desc { min-height: 0; }
+    }
+
+    @media (max-width: 440px) {
+      .stats { grid-template-columns: 1fr; }
+      .gauge { width: 104px; height: 104px; }
+      .gauge-value { font-size: 23px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2.5 20.5 7v10L12 21.5 3.5 17V7L12 2.5Z"/>
+            <path d="M12 7.5 16 9.6v4.8L12 16.5 8 14.4V9.6L12 7.5Z"/>
+          </svg>
+        </span>
+        <span>
+          <span class="brand-name">Puppet Agent</span><br>
+          <span class="brand-sub">Configuration management</span>
+        </span>
+      </div>
+
+      <div class="topbar-meta">
+        <span class="chip">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/>
+            <path d="M6 7h.01M6 17h.01"/>
+          </svg>
+          <code>agent1.devops.local</code>
+        </span>
+        <span class="chip chip--ok"><span class="dot" aria-hidden="true"></span>Converged</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="page-title">
+        <div>
+          <p class="eyebrow">INT333 &middot; DevOps Capstone</p>
+          <h1 id="page-title">Managed by <span class="grad">Puppet DSL</span></h1>
+          <p class="lede">
+            Every resource on this node is declared once in a Puppet manifest and enforced on
+            each catalog run &mdash; packages, configuration files and services stay in their
+            desired state without manual intervention.
+          </p>
+
+          <div class="student">
+            <span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <strong>Akash Choudhary</strong>
+            </span>
+            <span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6"/></svg>
+              Reg No: 12301625 &middot; Roll: 11
+            </span>
+            <span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 10 12 4 2 10l10 6 10-6Z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
+              INT333 &middot; DevOps Advance Configuration Management
+            </span>
+          </div>
+        </div>
+
+        <aside class="status-card" aria-label="Catalog status summary">
+          <div class="gauge" role="img" aria-label="10 of 10 managed resources in the desired state">
+            <span class="gauge-inner">
+              <span class="gauge-value">10/10</span>
+              <span class="gauge-label">In sync</span>
+            </span>
+          </div>
+          <div>
+            <p class="status-title">All modules converged</p>
+            <p class="status-text">Last catalog applied successfully. No drift detected.</p>
+          </div>
+        </aside>
+      </section>
+
+      <section class="stats" aria-label="Catalog statistics">
+        <div class="stat">
+          <p class="stat-label">Modules</p>
+          <p class="stat-value">3 <small>classes</small></p>
+        </div>
+        <div class="stat">
+          <p class="stat-label">Resources</p>
+          <p class="stat-value">10 <small>managed</small></p>
+        </div>
+        <div class="stat">
+          <p class="stat-label">Drift</p>
+          <p class="stat-value">0 <small>changes</small></p>
+        </div>
+        <div class="stat">
+          <p class="stat-label">Environment</p>
+          <p class="stat-value">prod <small>catalog</small></p>
+        </div>
+      </section>
+
+      <section aria-labelledby="modules-title">
+        <div class="section-head">
+          <h2 id="modules-title">Applied classes</h2>
+          <p>Declared in <code style="font-family:var(--font-mono);font-size:11px;color:#cbd5e1">manifests/site.pp</code></p>
+        </div>
+
+        <div class="modules">
+          <article class="module">
+            <div class="module-head">
+              <span class="module-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"/><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 6.5h.01M6 17.5h.01"/></svg>
+              </span>
+              <span class="badge-ok">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                Applied
+              </span>
+            </div>
+            <h3>nginx_server</h3>
+            <p class="module-desc">Installs Nginx, serves the managed web root and keeps the service running.</p>
+            <ul class="resources">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                <span>Package nginx<span class="path">ensure =&gt; installed</span></span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                <span>Web root<span class="path">/var/www/html/index.html</span></span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                <span>Service nginx<span class="path">running &middot; enabled</span></span>
+              </li>
+            </ul>
+          </article>
+
+          <article class="module">
+            <div class="module-head">
+              <span class="module-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+              </span>
+              <span class="badge-ok">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                Applied
+              </span>
+            </div>
+            <h3>ssh_hardening</h3>
+            <p class="module-desc">Enforces the enterprise SSH baseline and protects the daemon configuration.</p>
+            <ul class="resources">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                <span>Package openssh-server<span class="path">ensure =&gt; installed</span></span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                <span>SSH configuration<span class="path">/etc/ssh/sshd_config &middot; 0600</span></span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                <span>Service ssh<span class="path">running &middot; enabled</span></span>
+              </li>
+            </ul>
+          </article>
+
+          <article class="module">
+            <div class="module-head">
+              <span class="module-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 8-4-16-3 8H2"/></svg>
+              </span>
+              <span class="badge-ok">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                Applied
+              </span>
+            </div>
+            <h3>nrpe_monitoring</h3>
+            <p class="module-desc">Installs the Nagios Remote Plugin Executor so the monitor can query this node.</p>
+            <ul class="resources">
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                <span>Packages nagios-nrpe-server + plugins<span class="path">ensure =&gt; installed</span></span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                <span>NRPE configuration<span class="path">/etc/nagios/nrpe.cfg</span></span>
+              </li>
+              <li>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                <span>Service nagios-nrpe-server<span class="path">running &middot; enabled</span></span>
+              </li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section aria-labelledby="resources-title">
+        <div class="section-head">
+          <h2 id="resources-title">Managed resources</h2>
+          <p>Desired state of the node catalog</p>
+        </div>
+
+        <div class="table-card">
+          <div class="table-scroll">
+            <table>
+              <caption class="sr-only" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0">Resources managed by the Puppet catalog</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Type</th>
+                  <th scope="col">Resource</th>
+                  <th scope="col">Class</th>
+                  <th scope="col">State</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><span class="type-tag">package</span></td>
+                  <td class="mono">nginx</td>
+                  <td>nginx_server</td>
+                  <td><span class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>Installed</span></td>
+                </tr>
+                <tr>
+                  <td><span class="type-tag">file</span></td>
+                  <td class="mono">/var/www/html/index.html</td>
+                  <td>nginx_server</td>
+                  <td><span class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>In sync</span></td>
+                </tr>
+                <tr>
+                  <td><span class="type-tag">service</span></td>
+                  <td class="mono">nginx</td>
+                  <td>nginx_server</td>
+                  <td><span class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>Running</span></td>
+                </tr>
+                <tr>
+                  <td><span class="type-tag">package</span></td>
+                  <td class="mono">openssh-server</td>
+                  <td>ssh_hardening</td>
+                  <td><span class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>Installed</span></td>
+                </tr>
+                <tr>
+                  <td><span class="type-tag">file</span></td>
+                  <td class="mono">/etc/ssh/sshd_config</td>
+                  <td>ssh_hardening</td>
+                  <td><span class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>In sync</span></td>
+                </tr>
+                <tr>
+                  <td><span class="type-tag">service</span></td>
+                  <td class="mono">ssh</td>
+                  <td>ssh_hardening</td>
+                  <td><span class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>Running</span></td>
+                </tr>
+                <tr>
+                  <td><span class="type-tag">package</span></td>
+                  <td class="mono">nagios-nrpe-server</td>
+                  <td>nrpe_monitoring</td>
+                  <td><span class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>Installed</span></td>
+                </tr>
+                <tr>
+                  <td><span class="type-tag">package</span></td>
+                  <td class="mono">nagios-plugins</td>
+                  <td>nrpe_monitoring</td>
+                  <td><span class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>Installed</span></td>
+                </tr>
+                <tr>
+                  <td><span class="type-tag">file</span></td>
+                  <td class="mono">/etc/nagios/nrpe.cfg</td>
+                  <td>nrpe_monitoring</td>
+                  <td><span class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>In sync</span></td>
+                </tr>
+                <tr>
+                  <td><span class="type-tag">service</span></td>
+                  <td class="mono">nagios-nrpe-server</td>
+                  <td>nrpe_monitoring</td>
+                  <td><span class="state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>Running</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <span>&copy; 2026 Akash Choudhary &middot; INT333 Capstone</span>
+      <span class="foot-meta">
+        <span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></svg>
+          Node: <code style="font-family:var(--font-mono);font-size:10.5px;color:#cbd5e1">agent1.devops.local</code>
+        </span>
+        <span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-3.5 8-10V5l-8-3-8 3v7c0 6.5 8 10 8 10Z"/></svg>
+          Applied via <code style="font-family:var(--font-mono);font-size:10.5px;color:#cbd5e1">manifests/site.pp</code>
+        </span>
+        <span>Static demo snapshot &middot; not a live metrics feed</span>
+      </span>
+    </footer>
+  </div>
+</body>
+</html>
